@@ -58,6 +58,7 @@ class AkisTesti {
     }
 
     @Test fun d_acikSpotifyArkadaDegisir() {
+        ayar.tutan = ""
         assertTrue(Calar(ctx).cal(Muzik("spotify:playlist:ikinci", "İkinci")))
         assertEquals("arka spotify:playlist:ikinci", calan())
     }
