@@ -11,7 +11,7 @@ Seçtiğin radyo Bluetooth ile bağlanınca Spotify'dan seçtiğin müziği baş
 3. Spotify'da çalma listesini aç, Paylaş menüsünden Bağlan Çal'ı seç.
 4. Evdeyken "Şu an evdeyim" düğmesine bas ya da adresi yaz.
 5. İzinler bölümündeki satırların hepsini "Tamam" yap.
-6. "Şimdi dene" ile dene.
+6. "Şimdi dene" ile dene. Olmazsa en alttaki "Tanı raporunu kopyala" neyin takıldığını gösterir.
 
 ## Geliştirme notları
 

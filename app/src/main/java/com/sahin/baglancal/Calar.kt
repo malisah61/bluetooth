@@ -1,6 +1,8 @@
 package com.sahin.baglancal
 
+import android.app.KeyguardManager
 import android.app.NotificationManager
+import android.app.SearchManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -35,22 +37,34 @@ class Calar(private val ctx: Context) {
     private var tarayici: MediaBrowser? = null
     private val ana = Handler(Looper.getMainLooper())
 
+    private val adimlar = mutableListOf<String>()
+    private fun adim(s: String) { adimlar += s; android.util.Log.i("BaglanCal", "  adım: $s") }
+
     fun cal(m: Muzik): Boolean {
         if (!kurulu()) { ayar.not("Spotify telefonda kurulu değil"); return false }
+        adim("izin: bildirim=${erisimVar(ctx)} üstte=${Settings.canDrawOverlays(ctx)} düğme=${DugmeServisi.ben != null} kilitli=${kilitli()}")
         try {
-            val yollar = listOf("arka planda" to { arkadan(m) }, "ekranı açarak" to { ekrandan(m) })
-            for ((ad, yol) in if (ayar.ekranla) yollar.reversed() else yollar) {
-                if (yol()) {
-                    ayar.not("Çalıyor: ${m.ad} ($ad)")
+            val yollar = listOf<(Muzik) -> Boolean>(::arkadan, ::ekrandan)
+            for (yol in if (ayar.ekranla) yollar.reversed() else yollar) {
+                if (yol(m)) {
+                    ayar.not("Çalıyor: ${m.ad} (${adimlar.last()})")
                     return true
                 }
             }
+            // Sessizlikten iyidir: Spotify'da en son ne kaldıysa sürdür
+            if (surdur()) {
+                ayar.not("${m.ad} başlatılamadı, Spotify kaldığı yerden sürdürüldü")
+                return true
+            }
         } finally {
+            ayar.tani = adimlar.joinToString("\n")
             tarayici?.let { t -> ana.post { runCatching { t.disconnect() } } }
         }
         ayar.not("Başlatılamadı: ${m.ad}")
         return false
     }
+
+    private fun kilitli() = ctx.getSystemService(KeyguardManager::class.java).isKeyguardLocked
 
     fun kurulu() = runCatching { ctx.packageManager.getPackageInfo(SPOTIFY, 0) }.isSuccess
 
@@ -69,35 +83,78 @@ class Calar(private val ctx: Context) {
     }
 
     private fun arkadan(m: Muzik): Boolean {
-        var c = oturum() ?: tarayiciyla()
+        var c = oturum()
+        if (c != null) adim("Spotify oturumu açıktı")
+        else {
+            c = tarayiciyla()
+            adim("doğrudan bağlantı: ${if (c != null) "oldu" else "Spotify kabul etmedi"}")
+        }
         if (c == null && erisimVar(ctx)) {
             // Spotify kapalı: sistemin "çal" tuşu en son çalan oynatıcıyı uyandırır
-            for (e in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP))
-                sesci.dispatchMediaKeyEvent(KeyEvent(e, KeyEvent.KEYCODE_MEDIA_PLAY))
+            calTusu()
             bekle(7000) { oturum() != null }
             c = oturum()
+            adim("çal tuşuyla uyandırma: ${if (c != null) "oldu" else "olmadı"}")
         }
-        return c != null && uriCal(c, m)
+        return c != null && komutVer(c, m)
+    }
+
+    /** Spotify'ın sürümüne göre biri tutar, diğeri tutmaz. */
+    private fun komutVer(c: MediaController, m: Muzik): Boolean {
+        adim("oturum yetenekleri: ${c.playbackState?.actions} durum: ${c.playbackState?.state}")
+        val yollar = listOf<Pair<String, () -> Unit>>(
+            "adresle" to { c.transportControls.playFromUri(Uri.parse(m.uri), null) },
+            "kimlikle" to { c.transportControls.playFromMediaId(m.uri, null) },
+        )
+        for ((ad, yol) in yollar) {
+            sustur(c)
+            yol()
+            val oldu = bekle(7000) { caliyor(c) }
+            adim("arka planda, $ad" + if (oldu) "" else ": tutmadı")
+            if (oldu) return true
+        }
+        return false
     }
 
     private fun ekrandan(m: Muzik): Boolean {
-        if (!Settings.canDrawOverlays(ctx)) return false
-        val i = Intent(Intent.ACTION_VIEW, Uri.parse(m.uri + ":play")).setPackage(SPOTIFY)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            .putExtra(Intent.EXTRA_REFERRER, Uri.parse("android-app://" + ctx.packageName))
-        // Eski müzik çalıyorsa durdur ki aşağıdaki denetim yanılmasın
+        if (!Settings.canDrawOverlays(ctx)) { adim("üstte gösterme izni yok, ekran açılamadı"); return false }
+        // Eski müzik çalıyorsa durdur ki aşağıdaki denetimler yanılmasın
         oturum()?.let { sustur(it) }
-        if (runCatching { ctx.startActivity(i) }.isFailure) return false
-        if (bekle(9000) { caliyor(oturum()) }) return true
-        // Liste açıldı ama başlamadıysa artık açık olan oynatıcıya doğrudan söyle
-        val c = oturum() ?: return false
-        return uriCal(c, m)
+        if (ac(Intent(Intent.ACTION_VIEW, Uri.parse(m.uri + ":play"))) && bekle(10_000) { caliyor(oturum()) }) {
+            adim("ekranı açarak"); return true
+        }
+        adim("ekranı açarak: tutmadı")
+        if (ac(Intent("android.media.action.MEDIA_PLAY_FROM_SEARCH", Uri.parse(m.uri + ":play"))
+                .putExtra(SearchManager.QUERY, m.ad)) && bekle(6000) { caliyor(oturum()) }) {
+            adim("arama komutuyla"); return true
+        }
+        adim("arama komutuyla: tutmadı")
+        val dugme = DugmeServisi.ben ?: run { adim("düğmeye basma izni yok"); return false }
+        if (kilitli()) { adim("telefon kilitli, düğmeye basılamaz"); return false }
+        ac(Intent(Intent.ACTION_VIEW, Uri.parse(m.uri)))
+        var basilan: String? = null
+        bekle(12_000) { basilan = dugme.calaBas(); basilan != null }
+        if (basilan == null) { adim("ekranda Çal düğmesi bulunamadı"); return false }
+        val oldu = bekle(8000) { caliyor(oturum()) }
+        adim("düğmeye basarak [$basilan]" + if (oldu) "" else ": tutmadı")
+        return oldu
     }
 
-    private fun uriCal(c: MediaController, m: Muzik): Boolean {
-        sustur(c)
-        c.transportControls.playFromUri(Uri.parse(m.uri), null)
-        return bekle(9000) { caliyor(c) }
+    private fun ac(i: Intent) = runCatching {
+        ctx.startActivity(i.setPackage(SPOTIFY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .putExtra(Intent.EXTRA_REFERRER, Uri.parse("android-app://" + ctx.packageName)))
+    }.isSuccess
+
+    private fun surdur(): Boolean {
+        oturum()?.transportControls?.play() ?: calTusu()
+        val oldu = bekle(7000) { caliyor(oturum()) }
+        adim("kaldığı yerden sürdürme: ${if (oldu) "oldu" else "olmadı"}")
+        return oldu
+    }
+
+    private fun calTusu() {
+        for (e in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP))
+            sesci.dispatchMediaKeyEvent(KeyEvent(e, KeyEvent.KEYCODE_MEDIA_PLAY))
     }
 
     private fun sustur(c: MediaController) {

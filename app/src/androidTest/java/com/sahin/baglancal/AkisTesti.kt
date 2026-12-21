@@ -24,6 +24,8 @@ import java.util.concurrent.TimeUnit
 class AkisTesti {
     private val arac = InstrumentationRegistry.getInstrumentation()
     private val ctx = arac.targetContext
+    // Varsayılan hâli erişilebilirlik servislerini kapatır
+    private val oto = arac.getUiAutomation(android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
     private val ayar = Ayar(ctx)
 
     private fun calan() = ctx.getSystemService(MediaSessionManager::class.java)
@@ -32,7 +34,7 @@ class AkisTesti {
 
     private fun resim(ad: String) {
         SystemClock.sleep(1500)
-        val b = arac.uiAutomation.takeScreenshot() ?: return
+        val b = oto.takeScreenshot() ?: return
         File(ctx.getExternalFilesDir(null), "$ad.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 90, it) }
     }
 
@@ -49,7 +51,7 @@ class AkisTesti {
 
     /** Uygulama arka plandayken, ekranda başka bir şey varken. */
     @Test fun c_kapaliSpotifyBaslar() {
-        arac.uiAutomation.executeShellCommand("input keyevent HOME").close()
+        oto.executeShellCommand("input keyevent HOME").close()
         SystemClock.sleep(6000)
         assertTrue(Calar(ctx).cal(Muzik("spotify:playlist:birinci", "Birinci")))
         assertEquals("ekran spotify:playlist:birinci:play", calan())
@@ -58,6 +60,28 @@ class AkisTesti {
     @Test fun d_acikSpotifyArkadaDegisir() {
         assertTrue(Calar(ctx).cal(Muzik("spotify:playlist:ikinci", "İkinci")))
         assertEquals("arka spotify:playlist:ikinci", calan())
+    }
+
+    private fun dene(liste: String, beklenen: String) {
+        val oldu = Calar(ctx).cal(Muzik("spotify:playlist:$liste", liste))
+        assertTrue(ayar.tani, oldu)
+        assertEquals(ayar.tani, beklenen, calan())
+    }
+
+    @Test fun d2_kimlikle() = dene("kimlik1", "kimlik spotify:playlist:kimlik1")
+    @Test fun d3_aramaKomutuyla() = dene("arama1", "arama spotify:playlist:arama1:play")
+
+    @Test fun d4_dugmeyeBasarak() {
+        val son = SystemClock.uptimeMillis() + 15000
+        while (DugmeServisi.ben == null && SystemClock.uptimeMillis() < son) SystemClock.sleep(300)
+        assertNotNull("erişilebilirlik servisi bağlanmadı", DugmeServisi.ben)
+        dene("dugme1", "dugme spotify:playlist:dugme1")
+    }
+
+    /** Hiçbir yol tutmazsa kaldığı yerden sürdürür, alttaki küçük oynatıcıya basmaz. */
+    @Test fun d5_kaldigiYerden() {
+        dene("olmaz1", "dugme spotify:playlist:dugme1")
+        assertTrue(ayar.gunluk.first().contains("kaldığı yerden"))
     }
 
     @Test fun e_bluetoothAcilirKapanir() {
@@ -99,9 +123,9 @@ class AkisTesti {
             SystemClock.sleep(8000)
             assertEquals("arka spotify:playlist:ucuncu", calan())
             resim("2-dolu")
-            arac.uiAutomation.executeShellCommand("input swipe 500 1900 500 500 400").close()
+            oto.executeShellCommand("input swipe 500 1900 500 500 400").close()
             resim("3-orta")
-            repeat(3) { arac.uiAutomation.executeShellCommand("input swipe 500 1900 500 300 200").close(); SystemClock.sleep(700) }
+            repeat(3) { oto.executeShellCommand("input swipe 500 1900 500 300 200").close(); SystemClock.sleep(700) }
             resim("4-alt")
         }
     }

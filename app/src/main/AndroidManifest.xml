@@ -60,6 +60,17 @@
             </intent-filter>
         </service>
 
+        <service
+            android:name=".DugmeServisi"
+            android:exported="false"
+            android:label="Bağlan Çal"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/dugme" />
+        </service>
+
         <receiver android:name=".BaglantiAlici" android:exported="true">
             <intent-filter>
                 <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />

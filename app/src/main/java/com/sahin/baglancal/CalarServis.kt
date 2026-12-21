@@ -41,7 +41,7 @@ class CalarServis : Service() {
         if (!calisiyor.compareAndSet(false, true)) return START_NOT_STICKY
         val cihaz = i?.getStringExtra("cihaz")
         val kilit = getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "baglancal:cal").apply { acquire(120_000) }
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "baglancal:cal").apply { acquire(180_000) }
         thread {
             try {
                 calis(cihaz)
@@ -76,7 +76,8 @@ class CalarServis : Service() {
             getSystemService(NotificationManager::class.java).notify(2, Notification.Builder(this, "uyari")
                 .setSmallIcon(R.drawable.bildirim).setAutoCancel(true).setContentIntent(ac)
                 .setContentTitle("Müzik kendiliğinden başlamadı")
-                .setContentText("${m.ad} listesini açmak için dokun").build())
+                .setContentText(if (!erisimVar(this) || !android.provider.Settings.canDrawOverlays(this))
+                    "Bağlan Çal'da eksik izin var. Listeyi açmak için dokun." else "${m.ad} listesini açmak için dokun").build())
         }
     }
 }

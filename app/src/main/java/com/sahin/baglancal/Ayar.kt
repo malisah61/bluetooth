@@ -42,6 +42,11 @@ class Ayar(ctx: Context) {
         get() = d.getString("secili", null)
         set(v) = d.edit().putString("secili", v).apply()
 
+    /** Son denemede hangi yolların denendiği. */
+    var tani: String
+        get() = d.getString("tani", "") ?: ""
+        set(v) = d.edit().putString("tani", v).apply()
+
     var ev: Ev?
         get() = d.getString("ev", null)?.split(",")?.let { Ev(it[0].toDouble(), it[1].toDouble()) }
         set(v) = d.edit().putString("ev", v?.let { "${it.enlem},${it.boylam}" }).apply()

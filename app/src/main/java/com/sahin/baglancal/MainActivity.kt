@@ -152,7 +152,7 @@ private fun Icerik(
             val eksik = when {
                 cihazlar.isEmpty() -> "Radyonu seç"
                 muzikler.isEmpty() -> "Çalınacak müziği ekle"
-                !bt || !(erisim || ustte) -> "Aşağıdan izinleri ver"
+                !bt || !erisim || !ustte -> "Aşağıdan izinleri ver"
                 !ayar.calAcik -> "Otomatik çalma kapalı"
                 else -> null
             }
@@ -231,10 +231,13 @@ private fun Icerik(
                 a.ac("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS", false)
             }
             Izin("Üstte gösterme", "Gerekirse Spotify'ı kendiliğinden açmak için", ustte) { a.ac(Settings.ACTION_MANAGE_OVERLAY_PERMISSION) }
+            Izin("Düğmeye basma", "Spotify komutu dinlemezse listedeki Çal düğmesine basmak için. Yüklü uygulamalar bölümünde.", dugmeIzni(a)) {
+                a.ac(Settings.ACTION_ACCESSIBILITY_SETTINGS, false)
+            }
             Izin("Konum: her zaman", "Uygulama kapalıyken eve geldiğini anlamak için", konum, konumIste)
             @SuppressLint("BatteryLife")
             Izin("Pil kısıtlaması yok", "Android uygulamayı uyutmasın diye", pil) { a.ac(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS) }
-            if (!erisim || !ustte) {
+            if (!erisim || !ustte || !dugmeIzni(a)) {
                 Text("Android \"kısıtlanmış ayar\" derse: Uygulama bilgisi ekranında sağ üstteki üç noktaya dokun, " +
                     "\"Kısıtlanmış ayarlara izin ver\" de, sonra yeniden dene.", color = Soluk, fontSize = 14.sp, lineHeight = 20.sp)
                 TextButton({ a.ac(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }) { Text("Uygulama bilgisini aç") }
@@ -244,6 +247,7 @@ private fun Icerik(
         val gunluk = ayar.gunluk
         if (gunluk.isNotEmpty()) Bolum("Son olanlar", null, {}) {
             gunluk.take(12).forEach { Text(it, color = Soluk, fontSize = 14.sp, lineHeight = 19.sp) }
+            OutlinedButton({ taniKopyala(a) }, Modifier.fillMaxWidth()) { Text("Tanı raporunu kopyala") }
         }
     }
 }
@@ -362,4 +366,20 @@ private fun adresBul(a: MainActivity, metin: String, yenile: () -> Unit) {
             else evKaydet(a, Ev(r.latitude, r.longitude), "Ev: ${r.getAddressLine(0) ?: metin}", yenile)
         }
     }
+}
+
+fun dugmeIzni(a: android.content.Context) =
+    Settings.Secure.getString(a.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+        ?.contains(a.packageName + "/") == true
+
+/** Ev konumu ve cihaz adresi rapora girmez. */
+private fun taniKopyala(a: MainActivity) {
+    val sp = runCatching { a.packageManager.getPackageInfo(Calar.SPOTIFY, 0).versionName }.getOrNull()
+    val ben = a.packageManager.getPackageInfo(a.packageName, 0).versionName
+    val ayar = Ayar(a)
+    val r = "Bağlan Çal $ben, Android ${Build.VERSION.RELEASE}, ${Build.MANUFACTURER} ${Build.MODEL}, Spotify $sp\n" +
+        "Son deneme:\n${ayar.tani}\n\nSon olanlar:\n" + ayar.gunluk.take(8).joinToString("\n")
+    a.getSystemService(android.content.ClipboardManager::class.java)
+        .setPrimaryClip(android.content.ClipData.newPlainText("Tanı", r))
+    a.soyle("Kopyalandı, sohbete yapıştırabilirsin")
 }
