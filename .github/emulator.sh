@@ -10,8 +10,6 @@ for i in BLUETOOTH_CONNECT ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION ACCESS_BA
 done
 adb shell appops set $P SYSTEM_ALERT_WINDOW allow
 adb shell cmd notification allow_listener $P/$P.OturumErisimi
-adb shell settings put secure enabled_accessibility_services $P/$P.DugmeServisi
-adb shell settings put secure accessibility_enabled 1
 adb shell cmd location set-location-enabled true || true
 adb shell settings put secure location_mode 3 || true
 adb emu geo fix 28.90 41.05 || true

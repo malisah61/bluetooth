@@ -45,7 +45,9 @@ class Calar(private val ctx: Context) {
         adim("izin: bildirim=${erisimVar(ctx)} üstte=${Settings.canDrawOverlays(ctx)} düğme=${DugmeServisi.ben != null} kilitli=${kilitli()}")
         try {
             val yollar = listOf<(Muzik) -> Boolean>(::arkadan, ::ekrandan)
-            for (yol in if (ayar.ekranla) yollar.reversed() else yollar) {
+            val sira = if (ayar.ekranla || ayar.tutan in setOf("ekran", "arama")) yollar.reversed() else yollar
+            // Geçen sefer düğme işe yaradıysa öbürlerini bekleme
+            for (yol in if (ayar.tutan == "dugme") listOf<(Muzik) -> Boolean>(::dugmeyle) + sira else sira) {
                 if (yol(m)) {
                     ayar.not("Çalıyor: ${m.ad} (${adimlar.last()})")
                     return true
@@ -111,7 +113,7 @@ class Calar(private val ctx: Context) {
             yol()
             val oldu = bekle(7000) { caliyor(c) }
             adim("arka planda, $ad" + if (oldu) "" else ": tutmadı")
-            if (oldu) return true
+            if (oldu) { ayar.tutan = "arka"; return true }
         }
         return false
     }
@@ -121,22 +123,30 @@ class Calar(private val ctx: Context) {
         // Eski müzik çalıyorsa durdur ki aşağıdaki denetimler yanılmasın
         oturum()?.let { sustur(it) }
         if (ac(Intent(Intent.ACTION_VIEW, Uri.parse(m.uri + ":play"))) && bekle(10_000) { caliyor(oturum()) }) {
-            adim("ekranı açarak"); return true
+            ayar.tutan = "ekran"; adim("ekranı açarak"); return true
         }
         adim("ekranı açarak: tutmadı")
         if (ac(Intent("android.media.action.MEDIA_PLAY_FROM_SEARCH", Uri.parse(m.uri + ":play"))
                 .putExtra(SearchManager.QUERY, m.ad)) && bekle(6000) { caliyor(oturum()) }) {
-            adim("arama komutuyla"); return true
+            ayar.tutan = "arama"; adim("arama komutuyla"); return true
         }
         adim("arama komutuyla: tutmadı")
+        return ayar.tutan != "dugme" && dugmeyle(m)
+    }
+
+    private fun dugmeyle(m: Muzik): Boolean {
+        if (!Settings.canDrawOverlays(ctx)) return false
         val dugme = DugmeServisi.ben ?: run { adim("düğmeye basma izni yok"); return false }
         if (kilitli()) { adim("telefon kilitli, düğmeye basılamaz"); return false }
+        oturum()?.let { sustur(it) }
         ac(Intent(Intent.ACTION_VIEW, Uri.parse(m.uri)))
+        SystemClock.sleep(1500) // önceki listenin düğmesine basmamak için sayfa değişsin
         var basilan: String? = null
         bekle(12_000) { basilan = dugme.calaBas(); basilan != null }
         if (basilan == null) { adim("ekranda Çal düğmesi bulunamadı"); return false }
         val oldu = bekle(8000) { caliyor(oturum()) }
         adim("düğmeye basarak [$basilan]" + if (oldu) "" else ": tutmadı")
+        if (oldu) ayar.tutan = "dugme"
         return oldu
     }
 

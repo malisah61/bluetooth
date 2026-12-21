@@ -72,19 +72,29 @@ class AkisTesti {
     @Test fun d3_aramaKomutuyla() = dene("arama1", "arama spotify:playlist:arama1:play")
 
     @Test fun d4_dugmeyeBasarak() {
+        // Test başlarken uygulama durdurulduğu için izin burada verilir
+        fun kabuk(k: String) = android.os.ParcelFileDescriptor.AutoCloseInputStream(oto.executeShellCommand(k)).use { it.readBytes() }
+        kabuk("settings put secure enabled_accessibility_services ${ctx.packageName}/${ctx.packageName}.DugmeServisi")
+        kabuk("settings put secure accessibility_enabled 1")
         val son = SystemClock.uptimeMillis() + 15000
         while (DugmeServisi.ben == null && SystemClock.uptimeMillis() < son) SystemClock.sleep(300)
         assertNotNull("erişilebilirlik servisi bağlanmadı", DugmeServisi.ben)
+        ayar.tutan = ""
         dene("dugme1", "dugme spotify:playlist:dugme1")
+        // İkinci sefer doğrudan düğmeye gitmeli
+        val bas = SystemClock.uptimeMillis()
+        dene("dugme2", "dugme spotify:playlist:dugme2")
+        assertTrue("çok yavaş", SystemClock.uptimeMillis() - bas < 12000)
     }
 
     /** Hiçbir yol tutmazsa kaldığı yerden sürdürür, alttaki küçük oynatıcıya basmaz. */
     @Test fun d5_kaldigiYerden() {
-        dene("olmaz1", "dugme spotify:playlist:dugme1")
+        dene("olmaz1", "dugme spotify:playlist:dugme2")
         assertTrue(ayar.gunluk.first().contains("kaldığı yerden"))
     }
 
     @Test fun e_bluetoothAcilirKapanir() {
+        ayar.tutan = ""
         assertNotNull("emülatörde Bluetooth yok", Bt.adaptor(ctx))
         assertTrue("kapatma", Bt.degistir(ctx, false))
         assertFalse(Bt.adaptor(ctx)!!.isEnabled)
