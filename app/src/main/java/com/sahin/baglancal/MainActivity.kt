@@ -52,7 +52,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(b)
         enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.dark(0))
         CalarServis.kanallar(this)
-        if (b == null) paylasilan(intent)
+        if (b == null) { paylasilan(intent); onayDondu(intent) }
         setContent {
             MaterialTheme(darkColorScheme(primary = Kehribar, onPrimary = Zemin, background = Zemin, surface = Kart,
                 surfaceContainerHigh = Kart, onSurface = Yazi, onBackground = Yazi, onSurfaceVariant = Soluk,
@@ -65,6 +65,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(i: Intent) {
         super.onNewIntent(i)
         paylasilan(i)
+        onayDondu(i)
     }
 
     override fun onResume() {
@@ -75,6 +76,47 @@ class MainActivity : ComponentActivity() {
 
     private fun paylasilan(i: Intent?) {
         if (i?.action == Intent.ACTION_SEND) i.getStringExtra(Intent.EXTRA_TEXT)?.let { muzikEkle(it) }
+    }
+
+    var resmiDurum by mutableStateOf("")
+    var resmiSurer by mutableStateOf(false)
+
+    /** Önce Spotify'ın kendi onay penceresi denenir; olmazsa onay tarayıcıda alınır. */
+    fun resmiBaglan(tarayici: Boolean) {
+        val ayar = Ayar(this)
+        val kimlik = ayar.kimlik
+        resmiSurer = true
+        resmiDurum = "Bağlanılıyor. Spotify onay isterse kabul et."
+        thread {
+            val s = Resmi.baglan(this, kimlik, true, 60)
+            s.uzak?.let { Resmi.kapat(it) }
+            ayar.resmi = s.uzak != null
+            ayar.not(if (s.uzak != null) "Spotify'a bağlanıldı" else "Spotify'a bağlanılamadı: ${s.hata}")
+            runOnUiThread {
+                resmiSurer = false
+                surum++
+                if (s.uzak != null) { resmiDurum = "Bağlandı. Artık seçtiğin liste arka planda başlar."; soyle("Spotify'a bağlandı") }
+                else if (s.onaysiz && tarayici) {
+                    resmiDurum = "Tarayıcıda açılan Spotify sayfasında onay ver, sonra buraya döneceksin."
+                    ayar.onayDurumu = java.util.UUID.randomUUID().toString()
+                    runCatching { startActivity(Intent(Intent.ACTION_VIEW, Resmi.onayAdresi(kimlik, ayar.onayDurumu))) }
+                        .onFailure { resmiDurum = "Tarayıcı açılamadı" }
+                } else resmiDurum = "Olmadı: ${s.hata}"
+            }
+        }
+    }
+
+    private fun onayDondu(i: Intent?) {
+        val u = i?.data?.takeIf { it.scheme == "baglancal" } ?: return
+        val ayar = Ayar(this)
+        val beklenen = ayar.onayDurumu
+        if (beklenen.isEmpty() || u.getQueryParameter("state") != beklenen) return
+        ayar.onayDurumu = ""
+        val hata = u.getQueryParameter("error")
+        if (hata != null) {
+            resmiDurum = "Spotify onayı verilmedi: $hata"
+            ayar.not(resmiDurum)
+        } else resmiBaglan(false)
     }
 
     fun muzikEkle(metin: String) {
@@ -405,8 +447,7 @@ private fun kopyala(a: MainActivity, ad: String, s: String) {
 @Composable
 private fun ResmiPenceresi(a: MainActivity, ayar: Ayar, kapat: () -> Unit) {
     var kimlik by remember { mutableStateOf(ayar.kimlik) }
-    var durum by remember { mutableStateOf("") }
-    var surer by remember { mutableStateOf(false) }
+    val surer = a.resmiSurer
     AlertDialog({ if (!surer) kapat() }, title = { Text("Spotify'a bağla") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -414,8 +455,8 @@ private fun ResmiPenceresi(a: MainActivity, ayar: Ayar, kapat: () -> Unit) {
                 OutlinedButton({
                     runCatching { a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://developer.spotify.com/dashboard/create"))) }
                 }) { Text("Sayfayı aç") }
-                Text("2. Ad ve açıklamaya istediğini yaz. Aşağıdakileri kopyalayıp aynı adlı kutulara yapıştır. " +
-                    "Kullanılacak API olarak Android'i işaretle ve kaydet.")
+                Text("2. Ad ve açıklamaya istediğini yaz. Redirect URI'yi yapıştırıp yanındaki Add'e bas. " +
+                    "Android package ve SHA1 kutuları varsa onları da doldurup Add'e bas, sonra kaydet.")
                 listOf("Redirect URI" to Resmi.DONUS, "Android package" to Resmi.PAKET, "SHA1 fingerprint" to Resmi.PARMAK).forEach { (ad, d) ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -427,23 +468,13 @@ private fun ResmiPenceresi(a: MainActivity, ayar: Ayar, kapat: () -> Unit) {
                 }
                 Text("3. Sayfadaki Client ID'yi buraya yapıştır. Client secret'ı yapıştırma, gerekmez.")
                 OutlinedTextField(kimlik, { kimlik = it.trim() }, label = { Text("Client ID") }, singleLine = true)
-                if (durum.isNotEmpty()) Text(durum, color = Kehribar)
+                if (a.resmiDurum.isNotEmpty()) Text(a.resmiDurum, color = Kehribar)
             }
         },
         confirmButton = {
             TextButton({
-                if (!Regex("[0-9a-fA-F]{32}").matches(kimlik)) durum = "Client ID 32 karakter olmalı"
-                else {
-                    ayar.kimlik = kimlik
-                    surer = true; durum = "Bağlanılıyor. Spotify onay isterse kabul et."
-                    thread {
-                        val s = Resmi.baglan(a, kimlik, true, 90)
-                        s.uzak?.let { Resmi.kapat(it) }
-                        ayar.resmi = s.uzak != null
-                        ayar.not(if (s.uzak != null) "Spotify'a bağlanıldı" else "Spotify'a bağlanılamadı: ${s.hata}")
-                        a.runOnUiThread { surer = false; if (s.uzak != null) { a.soyle("Bağlandı"); kapat() } else durum = "Olmadı: ${s.hata}" }
-                    }
-                }
+                if (!Regex("[0-9a-fA-F]{32}").matches(kimlik)) a.resmiDurum = "Client ID 32 karakter olmalı"
+                else { ayar.kimlik = kimlik; a.resmiBaglan(true) }
             }, enabled = !surer) { Text("Bağlan") }
         },
         dismissButton = { TextButton(kapat) { Text("Kapat") } })

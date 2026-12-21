@@ -35,6 +35,10 @@ class Ayar(ctx: Context) {
     var kimlik: String
         get() = d.getString("kimlik", "") ?: ""
         set(v) = d.edit().putString("kimlik", v).putBoolean("resmi", false).apply()
+    /** Tarayıcıdan dönüşün gerçekten bizim isteğimize ait olduğunu denetler. */
+    var onayDurumu: String
+        get() = d.getString("onayDurumu", "") ?: ""
+        set(v) = d.edit().putString("onayDurumu", v).apply()
     /** Resmî bağlantı en az bir kez kuruldu mu. */
     var resmi: Boolean
         get() = d.getBoolean("resmi", false)

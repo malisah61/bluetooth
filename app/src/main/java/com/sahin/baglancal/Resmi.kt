@@ -1,6 +1,7 @@
 package com.sahin.baglancal
 
 import android.content.Context
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import com.spotify.android.appremote.api.ConnectionParams
@@ -47,6 +48,16 @@ object Resmi {
         return sonuc.get()!!
     }
 
+    /** Onayı tarayıcıda verdirir. Onay hesaba işlendiği için dönen kod kullanılmaz ve saklanmaz. */
+    fun onayAdresi(kimlik: String, durum: String): Uri = Uri.parse("https://accounts.spotify.com/authorize").buildUpon()
+        .appendQueryParameter("client_id", kimlik)
+        .appendQueryParameter("response_type", "code")
+        .appendQueryParameter("redirect_uri", DONUS)
+        .appendQueryParameter("scope", "app-remote-control")
+        .appendQueryParameter("state", durum)
+        .appendQueryParameter("show_dialog", "true")
+        .build()
+
     fun kapat(u: SpotifyAppRemote) = Handler(Looper.getMainLooper()).post { runCatching { SpotifyAppRemote.disconnect(u) } }
 
     /** Boş dönerse müzik başladı; doluysa hata. */
@@ -62,7 +73,7 @@ object Resmi {
     }
 
     private fun acikla(t: Throwable) = when (t) {
-        is UserNotAuthorizedException -> "Spotify onayı eksik ya da kayıt bilgileri tutmuyor"
+        is UserNotAuthorizedException -> "Spotify onayı eksik ya da kayıt bilgileri tutmuyor (${t.message?.take(160)})"
         is NotLoggedInException -> "Spotify'da oturum açık değil"
         is OfflineModeException -> "Spotify çevrimdışı modda"
         is CouldNotFindSpotifyApp -> "Spotify bulunamadı"

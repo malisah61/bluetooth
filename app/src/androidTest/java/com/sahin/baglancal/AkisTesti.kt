@@ -97,6 +97,24 @@ class AkisTesti {
         assertTrue(ayar.gunluk.first().contains("kaldığı yerden"))
     }
 
+    @Test fun b2_onaydanDonus() {
+        fun don(ek: String) = ActivityScenario.launch<MainActivity>(Intent(Intent.ACTION_VIEW,
+            android.net.Uri.parse(Resmi.DONUS + "?" + ek)).setPackage(ctx.packageName)).use { s ->
+            SystemClock.sleep(1500)
+            var d = ""
+            s.onActivity { d = it.resmiDurum }
+            d
+        }
+        ayar.kimlik = "0123456789abcdef0123456789abcdef"
+        ayar.onayDurumu = "dogru"
+        assertEquals("", don("code=x&state=yanlis"))
+        assertTrue(don("error=access_denied&state=dogru").contains("access_denied"))
+        ayar.onayDurumu = "dogru"
+        assertTrue(don("code=x&state=dogru").startsWith("Olmadı")) // sahte Spotify bağlanamaz ama denenmiş olmalı
+        assertEquals("", ayar.onayDurumu)
+        ayar.kimlik = ""
+    }
+
     /** Ekran kapalıyken: Spotify öne gelmeden seçilen liste, komut tutmazsa kaldığı yerden. */
     @Test fun d6_kilitliykenOneGelmeden() {
         ayar.oneGel = false
