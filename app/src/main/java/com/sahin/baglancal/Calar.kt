@@ -40,14 +40,23 @@ class Calar(private val ctx: Context) {
     private val adimlar = mutableListOf<String>()
     private fun adim(s: String) { adimlar += s; android.util.Log.i("BaglanCal", "  adım: $s") }
 
-    fun cal(m: Muzik): Boolean {
+    /** elle: "Şimdi dene"; hatırlanan yol unutulur, hepsi baştan denenir. */
+    fun cal(m: Muzik, elle: Boolean = false): Boolean {
         if (!kurulu()) { ayar.not("Spotify telefonda kurulu değil"); return false }
+        if (elle) ayar.tutan = ""
+        val ekranOlur = ayar.oneGel && !kilitli()
         adim("izin: bildirim=${erisimVar(ctx)} üstte=${Settings.canDrawOverlays(ctx)} düğme=${DugmeServisi.ben != null} kilitli=${kilitli()}")
         try {
-            val yollar = listOf<(Muzik) -> Boolean>(::arkadan, ::ekrandan)
-            val sira = if (ayar.ekranla || ayar.tutan in setOf("ekran", "arama")) yollar.reversed() else yollar
-            // Geçen sefer düğme işe yaradıysa öbürlerini bekleme
-            for (yol in if (ayar.tutan == "dugme") listOf<(Muzik) -> Boolean>(::dugmeyle) + sira else sira) {
+            val yollar = mutableListOf<(Muzik) -> Boolean>()
+            if (ayar.kimlik.isNotBlank()) yollar += ::resmiyle
+            if (!ekranOlur) {
+                // Komutlar geçen sefer tutmadıysa müziği geciktirme, doğrudan sürdür
+                if (ayar.tutan != "surdur") yollar += ::arkadan
+            } else {
+                if (ayar.tutan == "dugme") yollar += ::dugmeyle
+                yollar += if (ayar.tutan in setOf("ekran", "arama")) listOf(::ekrandan, ::arkadan) else listOf(::arkadan, ::ekrandan)
+            }
+            for (yol in yollar) {
                 if (yol(m)) {
                     ayar.not("Çalıyor: ${m.ad} (${adimlar.last()})")
                     return true
@@ -55,6 +64,7 @@ class Calar(private val ctx: Context) {
             }
             // Sessizlikten iyidir: Spotify'da en son ne kaldıysa sürdür
             if (surdur()) {
+                if (!ekranOlur) ayar.tutan = "surdur"
                 ayar.not("${m.ad} başlatılamadı, Spotify kaldığı yerden sürdürüldü")
                 return true
             }
@@ -92,13 +102,42 @@ class Calar(private val ctx: Context) {
             adim("doğrudan bağlantı: ${if (c != null) "oldu" else "Spotify kabul etmedi"}")
         }
         if (c == null && erisimVar(ctx)) {
-            // Spotify kapalı: sistemin "çal" tuşu en son çalan oynatıcıyı uyandırır
-            calTusu()
-            bekle(7000) { oturum() != null }
+            uyandir()
             c = oturum()
-            adim("çal tuşuyla uyandırma: ${if (c != null) "oldu" else "olmadı"}")
         }
         return c != null && komutVer(c, m)
+    }
+
+    private fun resmiyle(m: Muzik): Boolean {
+        var s = Resmi.baglan(ctx, ayar.kimlik, false, 12)
+        if (s.uzak == null && !s.onaysiz) {
+            adim("resmî bağlantı ilk deneme: ${s.hata}")
+            // Android uyuyan Spotify'a bağlanmaya izin vermeyebilir; önce uyandır
+            uyandir()
+            s = Resmi.baglan(ctx, ayar.kimlik, false, 15)
+        }
+        val u = s.uzak ?: run { adim("resmî bağlantı: ${s.hata}"); return false }
+        try {
+            val hata = Resmi.cal(u, m.uri)
+            adim("resmî bağlantıyla" + if (hata == null) "" else ": $hata")
+            return hata == null
+        } finally { Resmi.kapat(u) }
+    }
+
+    /** Spotify kapalıysa ekranı açmadan çalıştırır; en son çalanı başlatır. */
+    private fun uyandir() {
+        if (oturum() != null) return
+        calTusu()
+        if (bekle(6000) { oturum() != null || (!erisimVar(ctx) && sesci.isMusicActive) }) return adim("çal tuşuyla uyandı")
+        // Tuş başka bir oynatıcıya gitmiş olabilir, doğrudan Spotify'a gönder
+        val alici = ctx.packageManager.queryBroadcastReceivers(Intent(Intent.ACTION_MEDIA_BUTTON).setPackage(SPOTIFY), 0)
+            .firstOrNull()?.activityInfo ?: return adim("çal tuşu uyandırmadı")
+        for (e in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP))
+            ctx.sendBroadcast(Intent(Intent.ACTION_MEDIA_BUTTON).setComponent(ComponentName(alici.packageName, alici.name))
+                .addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+                .putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(e, KeyEvent.KEYCODE_MEDIA_PLAY)))
+        val oldu = bekle(6000) { oturum() != null }
+        adim("doğrudan uyandırma: ${if (oldu) "oldu" else "olmadı"}")
     }
 
     /** Spotify'ın sürümüne göre biri tutar, diğeri tutmaz. */
@@ -156,7 +195,8 @@ class Calar(private val ctx: Context) {
     }.isSuccess
 
     private fun surdur(): Boolean {
-        oturum()?.transportControls?.play() ?: calTusu()
+        if (oturum() == null) uyandir()
+        if (!caliyor(oturum())) oturum()?.transportControls?.play()
         val oldu = bekle(7000) { caliyor(oturum()) }
         adim("kaldığı yerden sürdürme: ${if (oldu) "oldu" else "olmadı"}")
         return oldu

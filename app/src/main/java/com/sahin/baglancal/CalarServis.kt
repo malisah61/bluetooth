@@ -69,7 +69,7 @@ class CalarServis : Service() {
             ayar.not("$cihaz bağlandı")
         }
         calar.sesAyarla()
-        if (!calar.cal(m)) {
+        if (!calar.cal(m, elle = cihaz == null)) {
             val ac = PendingIntent.getActivity(this, 0,
                 Intent(Intent.ACTION_VIEW, Uri.parse(m.uri)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)

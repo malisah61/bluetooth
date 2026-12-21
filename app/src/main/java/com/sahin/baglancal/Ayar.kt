@@ -27,10 +27,18 @@ class Ayar(ctx: Context) {
     var rastgele: Boolean
         get() = d.getBoolean("rastgele", false)
         set(v) = d.edit().putBoolean("rastgele", v).apply()
-    /** true: önce Spotify ekranını açarak başlat. */
-    var ekranla: Boolean
-        get() = d.getBoolean("ekranla", false)
-        set(v) = d.edit().putBoolean("ekranla", v).apply()
+    /** false: Spotify hiçbir zaman ekrana gelmez. */
+    var oneGel: Boolean
+        get() = d.getBoolean("oneGel", false)
+        set(v) = d.edit().putBoolean("oneGel", v).apply()
+    /** Spotify geliştirici sayfasından alınan Client ID. */
+    var kimlik: String
+        get() = d.getString("kimlik", "") ?: ""
+        set(v) = d.edit().putString("kimlik", v).putBoolean("resmi", false).apply()
+    /** Resmî bağlantı en az bir kez kuruldu mu. */
+    var resmi: Boolean
+        get() = d.getBoolean("resmi", false)
+        set(v) = d.edit().putBoolean("resmi", v).apply()
     /** Yüzde; 0 ise sese dokunulmaz. */
     var ses: Int
         get() = d.getInt("ses", 0)
@@ -47,7 +55,7 @@ class Ayar(ctx: Context) {
         get() = d.getString("tani", "") ?: ""
         set(v) = d.edit().putString("tani", v).apply()
 
-    /** En son işe yarayan yol: arka, ekran, arama ya da dugme. */
+    /** En son işe yarayan yol: arka, ekran, arama, dugme ya da surdur. */
     var tutan: String
         get() = d.getString("tutan", "") ?: ""
         set(v) = d.edit().putString("tutan", v).apply()

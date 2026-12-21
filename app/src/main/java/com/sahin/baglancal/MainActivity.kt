@@ -103,6 +103,7 @@ private fun Ekran(a: MainActivity, surum: Int, yenile: () -> Unit) {
     val ayar = remember { Ayar(a) }
     var cihazSec by remember { mutableStateOf(false) }
     var baglantiYaz by remember { mutableStateOf(false) }
+    var resmiKur by remember { mutableStateOf(false) }
     var adresYaz by remember { mutableStateOf(false) }
 
     // Servis arka planda günlüğe yazdıkça ekran da güncellensin
@@ -119,8 +120,9 @@ private fun Ekran(a: MainActivity, surum: Int, yenile: () -> Unit) {
         else if (Build.VERSION.SDK_INT >= 29) izinIste.launch(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION))
     }
 
-    Icerik(a, ayar, surum, yenile, ::btIste, ::konumIste, { cihazSec = true }, { baglantiYaz = true }, { adresYaz = true })
+    Icerik(a, ayar, surum, yenile, ::btIste, ::konumIste, { cihazSec = true }, { baglantiYaz = true }, { adresYaz = true }, { resmiKur = true })
 
+    if (resmiKur) ResmiPenceresi(a, ayar) { resmiKur = false; yenile() }
     if (cihazSec) CihazPenceresi(a, ayar) { cihazSec = false; yenile() }
     if (baglantiYaz) YaziPenceresi("Spotify bağlantısı", "Spotify'da Paylaş, Bağlantıyı kopyala de ve buraya yapıştır.", "Ekle",
         { baglantiYaz = false }) { a.muzikEkle(it) }
@@ -131,7 +133,7 @@ private fun Ekran(a: MainActivity, surum: Int, yenile: () -> Unit) {
 @Composable
 private fun Icerik(
     a: MainActivity, ayar: Ayar, surum: Int, yenile: () -> Unit, btIste: () -> Unit, konumIste: () -> Unit,
-    cihazSec: () -> Unit, baglantiYaz: () -> Unit, adresYaz: () -> Unit,
+    cihazSec: () -> Unit, baglantiYaz: () -> Unit, adresYaz: () -> Unit, resmiKur: () -> Unit,
 ) {
     val muzikler = remember(surum) { ayar.muzikler }
     val cihazlar = remember(surum) { ayar.cihazlar }
@@ -152,7 +154,7 @@ private fun Icerik(
             val eksik = when {
                 cihazlar.isEmpty() -> "Radyonu seç"
                 muzikler.isEmpty() -> "Çalınacak müziği ekle"
-                !bt || !erisim || !ustte -> "Aşağıdan izinleri ver"
+                !bt || !erisim || (ayar.oneGel && !ustte) -> "Aşağıdan izinleri ver"
                 !ayar.calAcik -> "Otomatik çalma kapalı"
                 else -> null
             }
@@ -195,10 +197,18 @@ private fun Icerik(
                 Text(if (ses < 1f) "Ses: telefondaki gibi kalsın" else "Ses: yüzde ${ses.toInt()}", fontSize = 16.sp)
                 Slider(ses, { ses = it }, valueRange = 0f..100f, steps = 9, onValueChangeFinished = { ayar.ses = ses.toInt() })
             }
-            Anahtar("Spotify'ı ekranda açarak başlat", "Arka planda yanlış müzik çalarsa bunu aç", ayar.ekranla) { ayar.ekranla = it; yenile() }
+            Anahtar("Spotify ekrana gelebilir", "Kapalıyken yalnızca arka planda başlatılır", ayar.oneGel) { ayar.oneGel = it; ayar.tutan = ""; yenile() }
             Button({ if (muzikler.isEmpty()) a.soyle("Önce müzik ekle") else CalarServis.baslat(a, null) }, Modifier.fillMaxWidth()) {
                 Text("Şimdi dene")
             }
+        }
+
+        Bolum("Kilitliyken tam bu listeyi çal", null, {}) {
+            Text(if (ayar.resmi) "Spotify'a bağlı. Seçtiğin liste ekran açılmadan başlar."
+                else "Bağlanmadan arka planda yalnızca Spotify'da en son kalan müzik sürdürülebilir. " +
+                    "Bir kez bağlarsan seçtiğin liste çalar. Spotify Premium gerekir.",
+                color = Soluk, fontSize = 15.sp, lineHeight = 21.sp)
+            OutlinedButton(resmiKur, Modifier.fillMaxWidth()) { Text(if (ayar.resmi) "Bağlantıyı yenile" else "Spotify'a bağla") }
         }
 
         Bolum("Eve gelince Bluetooth'u aç", ayar.evAcik, { ayar.evAcik = it; EvTakibi.kur(a); yenile() }) {
@@ -230,14 +240,16 @@ private fun Icerik(
             Izin("Bildirim erişimi", "Spotify'a arka planda çal demek için. Bildirimlerin okunmaz.", erisim) {
                 a.ac("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS", false)
             }
+            if (ayar.oneGel) {
             Izin("Üstte gösterme", "Gerekirse Spotify'ı kendiliğinden açmak için", ustte) { a.ac(Settings.ACTION_MANAGE_OVERLAY_PERMISSION) }
             Izin("Düğmeye basma", "Spotify komutu dinlemezse listedeki Çal düğmesine basmak için. Yüklü uygulamalar bölümünde.", dugmeIzni(a)) {
                 a.ac(Settings.ACTION_ACCESSIBILITY_SETTINGS, false)
             }
+            }
             Izin("Konum: her zaman", "Uygulama kapalıyken eve geldiğini anlamak için", konum, konumIste)
             @SuppressLint("BatteryLife")
             Izin("Pil kısıtlaması yok", "Android uygulamayı uyutmasın diye", pil) { a.ac(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS) }
-            if (!erisim || !ustte || !dugmeIzni(a)) {
+            if (!erisim || (ayar.oneGel && (!ustte || !dugmeIzni(a)))) {
                 Text("Android \"kısıtlanmış ayar\" derse: Uygulama bilgisi ekranında sağ üstteki üç noktaya dokun, " +
                     "\"Kısıtlanmış ayarlara izin ver\" de, sonra yeniden dene.", color = Soluk, fontSize = 14.sp, lineHeight = 20.sp)
                 TextButton({ a.ac(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }) { Text("Uygulama bilgisini aç") }
@@ -378,8 +390,61 @@ private fun taniKopyala(a: MainActivity) {
     val ben = a.packageManager.getPackageInfo(a.packageName, 0).versionName
     val ayar = Ayar(a)
     val r = "Bağlan Çal $ben, Android ${Build.VERSION.RELEASE}, ${Build.MANUFACTURER} ${Build.MODEL}, Spotify $sp\n" +
+        "Öne gelebilir: ${ayar.oneGel}, resmî bağlantı: ${ayar.resmi}\n" +
         "Son deneme:\n${ayar.tani}\n\nSon olanlar:\n" + ayar.gunluk.take(8).joinToString("\n")
     a.getSystemService(android.content.ClipboardManager::class.java)
         .setPrimaryClip(android.content.ClipData.newPlainText("Tanı", r))
     a.soyle("Kopyalandı, sohbete yapıştırabilirsin")
+}
+
+private fun kopyala(a: MainActivity, ad: String, s: String) {
+    a.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText(ad, s))
+    a.soyle("$ad kopyalandı")
+}
+
+@Composable
+private fun ResmiPenceresi(a: MainActivity, ayar: Ayar, kapat: () -> Unit) {
+    var kimlik by remember { mutableStateOf(ayar.kimlik) }
+    var durum by remember { mutableStateOf("") }
+    var surer by remember { mutableStateOf(false) }
+    AlertDialog({ if (!surer) kapat() }, title = { Text("Spotify'a bağla") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("1. Spotify geliştirici sayfasını aç, kendi hesabınla gir ve Create app'e bas.")
+                OutlinedButton({
+                    runCatching { a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://developer.spotify.com/dashboard/create"))) }
+                }) { Text("Sayfayı aç") }
+                Text("2. Ad ve açıklamaya istediğini yaz. Aşağıdakileri kopyalayıp aynı adlı kutulara yapıştır. " +
+                    "Kullanılacak API olarak Android'i işaretle ve kaydet.")
+                listOf("Redirect URI" to Resmi.DONUS, "Android package" to Resmi.PAKET, "SHA1 fingerprint" to Resmi.PARMAK).forEach { (ad, d) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(ad, color = Yazi, fontSize = 14.sp)
+                            Text(d, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        TextButton({ kopyala(a, ad, d) }) { Text("Kopyala") }
+                    }
+                }
+                Text("3. Sayfadaki Client ID'yi buraya yapıştır. Client secret'ı yapıştırma, gerekmez.")
+                OutlinedTextField(kimlik, { kimlik = it.trim() }, label = { Text("Client ID") }, singleLine = true)
+                if (durum.isNotEmpty()) Text(durum, color = Kehribar)
+            }
+        },
+        confirmButton = {
+            TextButton({
+                if (!Regex("[0-9a-fA-F]{32}").matches(kimlik)) durum = "Client ID 32 karakter olmalı"
+                else {
+                    ayar.kimlik = kimlik
+                    surer = true; durum = "Bağlanılıyor. Spotify onay isterse kabul et."
+                    thread {
+                        val s = Resmi.baglan(a, kimlik, true, 90)
+                        s.uzak?.let { Resmi.kapat(it) }
+                        ayar.resmi = s.uzak != null
+                        ayar.not(if (s.uzak != null) "Spotify'a bağlanıldı" else "Spotify'a bağlanılamadı: ${s.hata}")
+                        a.runOnUiThread { surer = false; if (s.uzak != null) { a.soyle("Bağlandı"); kapat() } else durum = "Olmadı: ${s.hata}" }
+                    }
+                }
+            }, enabled = !surer) { Text("Bağlan") }
+        },
+        dismissButton = { TextButton(kapat) { Text("Kapat") } })
 }

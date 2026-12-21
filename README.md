@@ -13,6 +13,10 @@ Seçtiğin radyo Bluetooth ile bağlanınca Spotify'dan seçtiğin müziği baş
 5. İzinler bölümündeki satırların hepsini "Tamam" yap.
 6. "Şimdi dene" ile dene. Olmazsa en alttaki "Tanı raporunu kopyala" neyin takıldığını gösterir.
 
+## Kilitliyken belirli bir listeyi çalmak
+
+Uygulamadaki "Spotify'a bağla" adımlarıyla kendi Client ID'ni ekle (Spotify Premium ister). Bağlanmazsan arka planda Spotify'da en son kalan müzik sürdürülür.
+
 ## Geliştirme notları
 
 - `targetSdk` 32'de kalmalı. 33 ve üstünü hedefleyen uygulamalar Bluetooth'u açamaz.

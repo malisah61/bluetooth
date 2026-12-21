@@ -51,6 +51,7 @@ class AkisTesti {
 
     /** Uygulama arka plandayken, ekranda başka bir şey varken. */
     @Test fun c_kapaliSpotifyBaslar() {
+        ayar.oneGel = true
         oto.executeShellCommand("input keyevent HOME").close()
         SystemClock.sleep(6000)
         assertTrue(Calar(ctx).cal(Muzik("spotify:playlist:birinci", "Birinci")))
@@ -63,6 +64,9 @@ class AkisTesti {
         assertEquals("arka spotify:playlist:ikinci", calan())
     }
 
+    private fun kabuk(k: String) = String(android.os.ParcelFileDescriptor.AutoCloseInputStream(oto.executeShellCommand(k)).use { it.readBytes() })
+    private fun ondeSpotify() = kabuk("dumpsys activity activities").lines().any { "topResumedActivity" in it && Calar.SPOTIFY in it }
+
     private fun dene(liste: String, beklenen: String) {
         val oldu = Calar(ctx).cal(Muzik("spotify:playlist:$liste", liste))
         assertTrue(ayar.tani, oldu)
@@ -74,7 +78,6 @@ class AkisTesti {
 
     @Test fun d4_dugmeyeBasarak() {
         // Test başlarken uygulama durdurulduğu için izin burada verilir
-        fun kabuk(k: String) = android.os.ParcelFileDescriptor.AutoCloseInputStream(oto.executeShellCommand(k)).use { it.readBytes() }
         kabuk("settings put secure enabled_accessibility_services ${ctx.packageName}/${ctx.packageName}.DugmeServisi")
         kabuk("settings put secure accessibility_enabled 1")
         val son = SystemClock.uptimeMillis() + 15000
@@ -92,6 +95,28 @@ class AkisTesti {
     @Test fun d5_kaldigiYerden() {
         dene("olmaz1", "dugme spotify:playlist:dugme2")
         assertTrue(ayar.gunluk.first().contains("kaldığı yerden"))
+    }
+
+    /** Ekran kapalıyken: Spotify öne gelmeden seçilen liste, komut tutmazsa kaldığı yerden. */
+    @Test fun d6_kilitliykenOneGelmeden() {
+        ayar.oneGel = false
+        ayar.tutan = ""
+        ayar.kimlik = "0123456789abcdef0123456789abcdef" // resmî bağlantı yoksa takılmadan devam etmeli
+        kabuk("input keyevent HOME")
+        SystemClock.sleep(6000)
+        kabuk("input keyevent SLEEP")
+        SystemClock.sleep(2500)
+        assertFalse(ctx.getSystemService(android.os.PowerManager::class.java).isInteractive)
+        dene("kilitli1", "arka spotify:playlist:kilitli1")
+        assertFalse(ondeSpotify())
+        dene("olmaz2", "arka spotify:playlist:kilitli1")
+        assertEquals("surdur", ayar.tutan)
+        assertFalse(ondeSpotify())
+        assertFalse("ekran açıldı", ctx.getSystemService(android.os.PowerManager::class.java).isInteractive)
+        ayar.kimlik = ""
+        kabuk("input keyevent WAKEUP")
+        kabuk("wm dismiss-keyguard")
+        SystemClock.sleep(1500)
     }
 
     @Test fun e_bluetoothAcilirKapanir() {
