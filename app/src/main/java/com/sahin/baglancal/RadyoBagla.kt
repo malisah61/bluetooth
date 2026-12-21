@@ -28,8 +28,6 @@ class RadyoBagla(private val ctx: Context) {
 
     companion object {
         private val mesgul = AtomicBoolean(false)
-        private var sonKapatAc = -1_000_000_000L
-        private const val KAPAT_AC_ARASI = 10 * 60_000L
     }
 
     private val ayar = Ayar(ctx)
@@ -37,7 +35,10 @@ class RadyoBagla(private val ctx: Context) {
     private val adimlar = mutableListOf<String>()
     private fun adim(s: String) { adimlar += s; android.util.Log.i("BaglanCal", "  radyo: $s") }
 
-    /** elle: kullanıcı düğmeye bastı; kapat-aç arası beklenmez. */
+    /**
+     * elle: kullanıcı düğmeye bastı. Yoklama ve Bluetooth'u kapatıp açma YALNIZCA o zaman yapılır;
+     * arka planda yapılınca radyo sürekli bağlanıp kopuyordu.
+     */
     fun dene(elle: Boolean = false): Sonuc {
         if (!mesgul.compareAndSet(false, true)) return Sonuc.UYGUNSUZ
         return try {
@@ -61,7 +62,10 @@ class RadyoBagla(private val ctx: Context) {
         val vekil = vekil() ?: return Sonuc.UYGUNSUZ
         try {
             for ((c, d) in cihazlar) {
-                if (vekil.getConnectionState(d) == BluetoothProfile.STATE_CONNECTED) return Sonuc.BAGLI
+                val durum = vekil.getConnectionState(d)
+                if (durum == BluetoothProfile.STATE_CONNECTED) return Sonuc.BAGLI
+                // Bağlantı kuruluyor ya da kapanıyor: araya girme
+                if (durum != BluetoothProfile.STATE_DISCONNECTED || (!elle && hatAcik(d))) return Sonuc.UYGUNSUZ
                 val kabul = try {
                     BluetoothA2dp::class.java.getMethod("connect", BluetoothDevice::class.java).invoke(vekil, d) == true
                 } catch (e: Exception) {
@@ -70,14 +74,12 @@ class RadyoBagla(private val ctx: Context) {
                 if (kabul && bekle(9000) { vekil.getConnectionState(d) == BluetoothProfile.STATE_CONNECTED }) {
                     adim("doğrudan bağlandı"); ayar.not("${c.ad} kendiliğinden bağlandı"); return Sonuc.BAGLI
                 }
+                if (!elle) { adim(if (kabul) "${c.ad} açık değil" else "doğrudan bağlama komutu kabul edilmedi"); continue }
                 if (!yakinda(d)) { adim("${c.ad} açık değil ya da uzakta"); continue }
                 // Bağlantı kurulunca bazı radyolar gerisini kendisi tamamlar
                 if (bekle(4000) { calar.hoparlorVar() }) {
                     adim("yoklayınca bağlandı"); ayar.not("${c.ad} kendiliğinden bağlandı"); return Sonuc.BAGLI
                 }
-                val simdi = SystemClock.elapsedRealtime()
-                if (!elle && simdi - sonKapatAc < KAPAT_AC_ARASI) { adim("${c.ad} açık ama bağlanmadı"); return Sonuc.OLMADI }
-                sonKapatAc = simdi
                 adim("${c.ad} açık, Bluetooth kapatılıp açılıyor")
                 if (!Bt.degistir(ctx, false)) return Sonuc.OLMADI
                 SystemClock.sleep(1200)
@@ -90,6 +92,10 @@ class RadyoBagla(private val ctx: Context) {
         } finally { runCatching { a.closeProfileProxy(BluetoothProfile.A2DP, vekil) } }
         return Sonuc.YOK
     }
+
+    /** Müzik dışında (örneğin arama profiliyle) bağlıysa da dokunma. */
+    private fun hatAcik(d: BluetoothDevice) =
+        runCatching { BluetoothDevice::class.java.getMethod("isConnected").invoke(d) == true }.getOrDefault(false)
 
     /** Radyo açık ve menzildeyse kısa bir bağlantı kurulur; kapalıysa hiçbir şey olmaz. */
     private fun yakinda(d: BluetoothDevice): Boolean {

@@ -163,6 +163,9 @@ class AkisTesti {
         android.util.Log.i("BaglanCal", "radyo sonucu: $s / ${ayar.radyoTani}")
         assertEquals(ayar.radyoTani, RadyoBagla.Sonuc.YOK, s)
         assertFalse(ayar.radyoTani.contains("kapatılıp"))
+        assertEquals(60_000L, RadyoBekci.ara(5_000, 1))
+        assertEquals(1_800_000L, RadyoBekci.ara(5_000, 2))
+        assertEquals(60_000L, RadyoBekci.ara(3_600_000, 0))
         ayar.kendiBaglan = true
         ActivityScenario.launch(MainActivity::class.java).use {
             SystemClock.sleep(3000)

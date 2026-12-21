@@ -66,6 +66,9 @@ class YenileAlici : BroadcastReceiver() {
 }
 
 object Bt {
+    /** Bluetooth'u en son uygulamanın kapattığı an; kopuş kaydında sebebi ayırmak için. */
+    @Volatile var sonKapatma = -1_000_000_000L
+
     fun adaptor(ctx: Context): BluetoothAdapter? = ctx.getSystemService(BluetoothManager::class.java)?.adapter
 
     /** Uygulama Android 12'yi hedeflediği için yeni sürümlerde de çalışır (bkz. build.gradle.kts). */
@@ -75,6 +78,7 @@ object Bt {
         val a = adaptor(ctx) ?: return false
         if (!btIzni(ctx)) return false
         if (a.isEnabled == ac) return true
+        if (!ac) sonKapatma = SystemClock.elapsedRealtime()
         if (!runCatching { if (ac) a.enable() else a.disable() }.getOrDefault(false)) return false
         val son = SystemClock.elapsedRealtime() + 8000
         while (SystemClock.elapsedRealtime() < son && a.isEnabled != ac) SystemClock.sleep(200)
