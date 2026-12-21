@@ -1,0 +1,22 @@
+# Bağlan Çal
+
+Seçtiğin radyo Bluetooth ile bağlanınca Spotify'dan seçtiğin müziği başlatan, eve gelince Bluetooth'u açan Android uygulaması.
+
+**İndir:** [BaglanCal.apk](https://github.com/malisah61/bluetooth/releases/latest/download/BaglanCal.apk)
+
+## Kurulum
+
+1. APK'yı kur. Play Protect eski Android sürümü uyarısı verirse "Yine de yükle" de.
+2. Radyoyu telefonun Bluetooth ayarlarından bir kez eşleştir, sonra uygulamada seç.
+3. Spotify'da çalma listesini aç, Paylaş menüsünden Bağlan Çal'ı seç.
+4. Evdeyken "Şu an evdeyim" düğmesine bas ya da adresi yaz.
+5. İzinler bölümündeki satırların hepsini "Tamam" yap.
+6. "Şimdi dene" ile dene.
+
+## Geliştirme notları
+
+- `targetSdk` 32'de kalmalı. 33 ve üstünü hedefleyen uygulamalar Bluetooth'u açamaz.
+- Spotify'ı başlatma yolları `Calar.kt` içinde sırayla denenir.
+- `sahte` modülü emülatör testinde Spotify'ın yerine geçer, yayınlanmaz.
+- `main` dalına her gönderimde APK derlenir, emülatörde denenir ve sürüm olarak yayınlanır.
+- Ev konumu ve ayarlar yalnızca telefonda durur.
