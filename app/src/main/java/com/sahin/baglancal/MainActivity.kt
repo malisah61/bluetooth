@@ -71,7 +71,6 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         EvTakibi.kur(this)
-        RadyoBekci.ayarla(this)
         surum++
     }
 
@@ -213,9 +212,6 @@ private fun Icerik(
             Satir("Radyo", if (cihazlar.isEmpty()) "Seçilmedi" else cihazlar.joinToString { it.ad }, "Seç") {
                 if (bt) cihazSec() else btIste()
             }
-            Anahtar("Radyo açılınca kendiliğinden bağlan", "Bluetooth açıkken radyoyu arar", ayar.kendiBaglan) {
-                ayar.kendiBaglan = it; RadyoBekci.ayarla(a); yenile()
-            }
             if (cihazlar.isNotEmpty()) OutlinedButton({
                 if (!bt) btIste() else {
                     a.soyle("Radyo aranıyor")
@@ -290,13 +286,16 @@ private fun Icerik(
                 Slider(cap, { cap = it }, valueRange = 100f..500f, steps = 7,
                     onValueChangeFinished = { ayar.yaricap = cap.toInt(); EvTakibi.kur(a) })
             }
+            Anahtar("Radyoya da bağlan", "Eve gelince 15 dakika içinde birkaç kez dener, sonra durur", ayar.evdeBaglan) {
+                ayar.evdeBaglan = it; if (!it) EveServis.durdur(a); yenile()
+            }
             Anahtar("Evden çıkınca kapat", "Araba ya da kulaklık bağlıysa açık kalır", ayar.cikincaKapat) { ayar.cikincaKapat = it; yenile() }
             OutlinedButton({
                 if (!bt) btIste() else thread {
-                    val t = Bt.degistir(a, true)
-                    a.runOnUiThread { a.soyle(if (t) "Bluetooth açık" else "Bluetooth açılamadı"); yenile() }
+                    EvTakibi.geldi(a)
+                    a.runOnUiThread { a.soyle(ayar.gunluk.firstOrNull() ?: ""); yenile() }
                 }
-            }, Modifier.fillMaxWidth()) { Text("Bluetooth açmayı dene") }
+            }, Modifier.fillMaxWidth()) { Text("Eve gelmişim gibi dene") }
         }
 
         Bolum("İzinler", null, {}) {
@@ -385,7 +384,7 @@ private fun CihazPenceresi(a: MainActivity, ayar: Ayar, kapat: () -> Unit) {
             a.runOnUiThread { liste = l }
         }
     }
-    AlertDialog(kapat, confirmButton = { TextButton({ ayar.cihazlar = secim; RadyoBekci.ayarla(a); kapat() }) { Text("Tamam") } },
+    AlertDialog(kapat, confirmButton = { TextButton({ ayar.cihazlar = secim; kapat() }) { Text("Tamam") } },
         title = { Text("Hangi cihaz bağlanınca?") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {

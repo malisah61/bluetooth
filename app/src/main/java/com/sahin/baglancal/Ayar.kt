@@ -18,10 +18,14 @@ class Ayar(ctx: Context) {
     var calAcik: Boolean
         get() = d.getBoolean("calAcik", true)
         set(v) = d.edit().putBoolean("calAcik", v).apply()
-    /** Radyo açılınca telefon kendisi bağlansın. */
-    var kendiBaglan: Boolean
-        get() = d.getBoolean("kendiBaglan", true)
-        set(v) = d.edit().putBoolean("kendiBaglan", v).apply()
+    /** Eve gelince radyoya da bağlanmayı dene. */
+    var evdeBaglan: Boolean
+        get() = d.getBoolean("evdeBaglan", true)
+        set(v) = d.edit().putBoolean("evdeBaglan", v).apply()
+    /** Radyonun en son bağlandığı an; kopuş kaydı için. */
+    var baglandi: Long
+        get() = d.getLong("baglandi", 0)
+        set(v) = d.edit().putLong("baglandi", v).apply()
     var radyoTani: String
         get() = d.getString("radyoTani", "") ?: ""
         set(v) = d.edit().putString("radyoTani", v).apply()

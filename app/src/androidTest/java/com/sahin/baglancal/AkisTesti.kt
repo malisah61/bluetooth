@@ -161,23 +161,29 @@ class AkisTesti {
         ayar.cihazlar = listOf(Cihaz("00:11:22:33:44:55", "Kapalı Radyo"))
         val s = RadyoBagla(ctx).dene()
         android.util.Log.i("BaglanCal", "radyo sonucu: $s / ${ayar.radyoTani}")
-        assertEquals(ayar.radyoTani, RadyoBagla.Sonuc.YOK, s)
+        assertNotEquals(ayar.radyoTani, RadyoBagla.Sonuc.BAGLI, s)
         assertFalse(ayar.radyoTani.contains("kapatılıp"))
-        assertEquals(60_000L, RadyoBekci.ara(5_000, 1))
-        assertEquals(1_800_000L, RadyoBekci.ara(5_000, 2))
-        assertEquals(60_000L, RadyoBekci.ara(3_600_000, 0))
-        ayar.kendiBaglan = true
-        ActivityScenario.launch(MainActivity::class.java).use {
-            SystemClock.sleep(3000)
-            assertTrue(RadyoBekci.ayakta)
-        }
-        SystemClock.sleep(3000)
-        assertTrue(RadyoBekci.ayakta)
         assertTrue(Bt.adaptor(ctx)!!.isEnabled)
-        ayar.kendiBaglan = false
-        RadyoBekci.ayarla(ctx)
-        SystemClock.sleep(1500)
-        assertFalse(RadyoBekci.ayakta)
+        // Uygulamayı açmak arama başlatmamalı
+        ActivityScenario.launch(MainActivity::class.java).use { SystemClock.sleep(3000) }
+        assertFalse(EveServis.ayakta)
+    }
+
+    /** Eve gelince Bluetooth açılır, sayılı deneme yapılır ve arama kendiliğinden biter. */
+    @Test fun f3_eveGelince() {
+        ayar.evAcik = true
+        ayar.evdeBaglan = true
+        for (acikti in listOf(false, true)) {
+            assertTrue(Bt.degistir(ctx, acikti))
+            EvTakibi.geldi(ctx)
+            SystemClock.sleep(1500)
+            assertTrue("başlamadı", EveServis.ayakta)
+            val son = SystemClock.uptimeMillis() + 150_000
+            while (EveServis.ayakta && SystemClock.uptimeMillis() < son) SystemClock.sleep(500)
+            assertFalse("arama bitmedi", EveServis.ayakta)
+            assertTrue(ayar.gunluk.first(), ayar.gunluk.first().contains("arama bitti"))
+            assertTrue("Bluetooth kapalı kaldı", Bt.adaptor(ctx)!!.isEnabled)
+        }
     }
 
     @Test fun g_yalnizSeciliCihazTetikler() {

@@ -29,12 +29,19 @@ fun arkaKonumIzni(ctx: Context) =
 /** Seçilen radyo bağlanınca tetiklenir. */
 class BaglantiAlici : BroadcastReceiver() {
     override fun onReceive(ctx: Context, i: Intent) {
-        if (i.action != BluetoothDevice.ACTION_ACL_CONNECTED) return
         @Suppress("DEPRECATION")
         val c = i.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE) ?: return
         val ayar = Ayar(ctx)
-        if (!ayar.calAcik) return
         val secili = ayar.cihazlar.firstOrNull { it.adres == c.address } ?: return
+        if (i.action == BluetoothDevice.ACTION_ACL_DISCONNECTED) {
+            val dk = (System.currentTimeMillis() - ayar.baglandi) / 1000
+            if (ayar.baglandi > 0) ayar.not("${secili.ad} bağlantısı koptu, " + if (dk < 120) "$dk saniye sürdü" else "${dk / 60} dakika sürdü")
+            ayar.baglandi = 0
+            return
+        }
+        if (i.action != BluetoothDevice.ACTION_ACL_CONNECTED) return
+        ayar.baglandi = System.currentTimeMillis()
+        if (!ayar.calAcik) return
         CalarServis.baslat(ctx, secili.ad)
     }
 }
@@ -61,14 +68,10 @@ class KonumAlici : BroadcastReceiver() {
 class YenileAlici : BroadcastReceiver() {
     override fun onReceive(ctx: Context, i: Intent) {
         EvTakibi.kur(ctx)
-        RadyoBekci.ayarla(ctx)
     }
 }
 
 object Bt {
-    /** Bluetooth'u en son uygulamanın kapattığı an; kopuş kaydında sebebi ayırmak için. */
-    @Volatile var sonKapatma = -1_000_000_000L
-
     fun adaptor(ctx: Context): BluetoothAdapter? = ctx.getSystemService(BluetoothManager::class.java)?.adapter
 
     /** Uygulama Android 12'yi hedeflediği için yeni sürümlerde de çalışır (bkz. build.gradle.kts). */
@@ -78,7 +81,6 @@ object Bt {
         val a = adaptor(ctx) ?: return false
         if (!btIzni(ctx)) return false
         if (a.isEnabled == ac) return true
-        if (!ac) sonKapatma = SystemClock.elapsedRealtime()
         if (!runCatching { if (ac) a.enable() else a.disable() }.getOrDefault(false)) return false
         val son = SystemClock.elapsedRealtime() + 8000
         while (SystemClock.elapsedRealtime() < son && a.isEnabled != ac) SystemClock.sleep(200)
@@ -98,12 +100,17 @@ object EvTakibi {
     fun geldi(ctx: Context) {
         val ayar = Ayar(ctx)
         if (!ayar.evAcik) return
-        RadyoBekci.ayarla(ctx)
-        if (Bt.adaptor(ctx)?.isEnabled == true) return ayar.not("Eve gelindi, Bluetooth zaten açıktı")
-        ayar.not(if (Bt.degistir(ctx, true)) "Eve gelindi, Bluetooth açıldı" else "Eve gelindi ama Bluetooth açılamadı")
+        if (Bt.adaptor(ctx)?.isEnabled == true) {
+            ayar.not("Eve gelindi, Bluetooth zaten açıktı")
+            return EveServis.baslat(ctx, acikti = true)
+        }
+        val acildi = Bt.degistir(ctx, true)
+        ayar.not(if (acildi) "Eve gelindi, Bluetooth açıldı" else "Eve gelindi ama Bluetooth açılamadı")
+        if (acildi) EveServis.baslat(ctx, acikti = false)
     }
 
     fun cikti(ctx: Context) {
+        EveServis.durdur(ctx)
         val ayar = Ayar(ctx)
         if (!ayar.evAcik || !ayar.cikincaKapat || Bt.adaptor(ctx)?.isEnabled != true) return
         // Arabada ya da kulaklıkta müzik dinlenirken bağlantıyı koparma

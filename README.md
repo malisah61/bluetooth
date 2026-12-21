@@ -10,6 +10,7 @@ Seçtiğin radyo Bluetooth ile bağlanınca Spotify'dan seçtiğin müziği baş
 2. Radyoyu telefonun Bluetooth ayarlarından bir kez eşleştir, sonra uygulamada seç.
 3. Spotify'da çalma listesini aç, Paylaş menüsünden Bağlan Çal'ı seç.
 4. Evdeyken "Şu an evdeyim" düğmesine bas ya da adresi yaz.
+   Eve gelince Bluetooth açılır, radyoya birkaç kez bağlanmayı dener ve durur.
 5. İzinler bölümündeki satırların hepsini "Tamam" yap.
 6. Radyo açılınca bağlanmazsa "Radyoya şimdi bağlan" ile dene.
 7. "Şimdi dene" ile dene. Olmazsa en alttaki "Tanı raporunu kopyala" neyin takıldığını gösterir.

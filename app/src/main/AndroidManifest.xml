@@ -55,7 +55,7 @@
         </activity>
 
         <service android:name=".CalarServis" android:exported="false" />
-        <service android:name=".RadyoBekci" android:exported="false" />
+        <service android:name=".EveServis" android:exported="false" />
 
         <!-- Bildirim okumaz; yalnızca Spotify'ın oynatıcısına komut verebilmek için gerekir -->
         <service
@@ -82,6 +82,7 @@
         <receiver android:name=".BaglantiAlici" android:exported="true">
             <intent-filter>
                 <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+                <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
             </intent-filter>
         </receiver>
         <receiver android:name=".KonumAlici" android:exported="false" />

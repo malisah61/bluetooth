@@ -60,6 +60,7 @@ class RadyoBagla(private val ctx: Context) {
         if (calar.hoparlorVar()) return Sonuc.BAGLI // radyo ya da kulaklık zaten bağlı, karışma
 
         val vekil = vekil() ?: return Sonuc.UYGUNSUZ
+        var reddedildi = false
         try {
             for ((c, d) in cihazlar) {
                 val durum = vekil.getConnectionState(d)
@@ -74,7 +75,7 @@ class RadyoBagla(private val ctx: Context) {
                 if (kabul && bekle(9000) { vekil.getConnectionState(d) == BluetoothProfile.STATE_CONNECTED }) {
                     adim("doğrudan bağlandı"); ayar.not("${c.ad} kendiliğinden bağlandı"); return Sonuc.BAGLI
                 }
-                if (!elle) { adim(if (kabul) "${c.ad} açık değil" else "doğrudan bağlama komutu kabul edilmedi"); continue }
+                if (!elle) { adim(if (kabul) "${c.ad} açık değil" else "doğrudan bağlama komutu kabul edilmedi"); if (!kabul) reddedildi = true; continue }
                 if (!yakinda(d)) { adim("${c.ad} açık değil ya da uzakta"); continue }
                 // Bağlantı kurulunca bazı radyolar gerisini kendisi tamamlar
                 if (bekle(4000) { calar.hoparlorVar() }) {
@@ -90,7 +91,7 @@ class RadyoBagla(private val ctx: Context) {
                 return if (oldu) Sonuc.BAGLI else Sonuc.OLMADI
             }
         } finally { runCatching { a.closeProfileProxy(BluetoothProfile.A2DP, vekil) } }
-        return Sonuc.YOK
+        return if (reddedildi) Sonuc.OLMADI else Sonuc.YOK
     }
 
     /** Müzik dışında (örneğin arama profiliyle) bağlıysa da dokunma. */
