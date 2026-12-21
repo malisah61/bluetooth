@@ -144,7 +144,7 @@ private fun Icerik(
     val pil = a.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(a.packageName)
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).systemBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         // Radyo göstergesi: ne olacağını tek bakışta söyler
