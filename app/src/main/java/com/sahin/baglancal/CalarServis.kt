@@ -28,6 +28,7 @@ class CalarServis : Service() {
         fun kanallar(ctx: Context) {
             val y = ctx.getSystemService(NotificationManager::class.java)
             y.createNotificationChannel(NotificationChannel("is", "Müzik başlatılırken", NotificationManager.IMPORTANCE_LOW))
+            y.createNotificationChannel(NotificationChannel("bekci", "Radyo beklenirken", NotificationManager.IMPORTANCE_MIN))
             y.createNotificationChannel(NotificationChannel("uyari", "Müzik başlatılamadı", NotificationManager.IMPORTANCE_HIGH))
         }
     }

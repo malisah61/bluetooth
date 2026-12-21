@@ -55,6 +55,7 @@
         </activity>
 
         <service android:name=".CalarServis" android:exported="false" />
+        <service android:name=".RadyoBekci" android:exported="false" />
 
         <!-- Bildirim okumaz; yalnızca Spotify'ın oynatıcısına komut verebilmek için gerekir -->
         <service

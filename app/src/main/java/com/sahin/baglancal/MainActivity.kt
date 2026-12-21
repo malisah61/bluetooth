@@ -71,6 +71,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         EvTakibi.kur(this)
+        RadyoBekci.ayarla(this)
         surum++
     }
 
@@ -212,6 +213,27 @@ private fun Icerik(
             Satir("Radyo", if (cihazlar.isEmpty()) "Seçilmedi" else cihazlar.joinToString { it.ad }, "Seç") {
                 if (bt) cihazSec() else btIste()
             }
+            Anahtar("Radyo açılınca kendiliğinden bağlan", "Bluetooth açıkken radyoyu arar", ayar.kendiBaglan) {
+                ayar.kendiBaglan = it; RadyoBekci.ayarla(a); yenile()
+            }
+            if (cihazlar.isNotEmpty()) OutlinedButton({
+                if (!bt) btIste() else {
+                    a.soyle("Radyo aranıyor")
+                    thread {
+                        Bt.degistir(a, true)
+                        val s = RadyoBagla(a).dene(elle = true)
+                        a.runOnUiThread {
+                            a.soyle(when (s) {
+                                RadyoBagla.Sonuc.BAGLI -> "Bağlı"
+                                RadyoBagla.Sonuc.YOK -> "Radyo bulunamadı. Açık ve Bluetooth modunda mı?"
+                                RadyoBagla.Sonuc.OLMADI -> "Radyo açık ama bağlanmadı"
+                                RadyoBagla.Sonuc.UYGUNSUZ -> "Şu anda denenemiyor, biraz sonra yine dene"
+                            })
+                            yenile()
+                        }
+                    }
+                }
+            }, Modifier.fillMaxWidth()) { Text("Radyoya şimdi bağlan") }
             HorizontalDivider(color = Color(0xFF34383D))
             if (muzikler.isEmpty())
                 Text("Spotify'da bir çalma listesi aç, Paylaş menüsünden Bağlan Çal'ı seç.", color = Soluk, fontSize = 15.sp,
@@ -363,7 +385,7 @@ private fun CihazPenceresi(a: MainActivity, ayar: Ayar, kapat: () -> Unit) {
             a.runOnUiThread { liste = l }
         }
     }
-    AlertDialog(kapat, confirmButton = { TextButton({ ayar.cihazlar = secim; kapat() }) { Text("Tamam") } },
+    AlertDialog(kapat, confirmButton = { TextButton({ ayar.cihazlar = secim; RadyoBekci.ayarla(a); kapat() }) { Text("Tamam") } },
         title = { Text("Hangi cihaz bağlanınca?") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -433,7 +455,7 @@ private fun taniKopyala(a: MainActivity) {
     val ayar = Ayar(a)
     val r = "Bağlan Çal $ben, Android ${Build.VERSION.RELEASE}, ${Build.MANUFACTURER} ${Build.MODEL}, Spotify $sp\n" +
         "Öne gelebilir: ${ayar.oneGel}, resmî bağlantı: ${ayar.resmi}\n" +
-        "Son deneme:\n${ayar.tani}\n\nSon olanlar:\n" + ayar.gunluk.take(8).joinToString("\n")
+        "Son deneme:\n${ayar.tani}\n\nRadyo:\n${ayar.radyoTani}\n\nSon olanlar:\n" + ayar.gunluk.take(8).joinToString("\n")
     a.getSystemService(android.content.ClipboardManager::class.java)
         .setPrimaryClip(android.content.ClipData.newPlainText("Tanı", r))
     a.soyle("Kopyalandı, sohbete yapıştırabilirsin")

@@ -156,6 +156,27 @@ class AkisTesti {
         assertTrue("geofence", oldu)
     }
 
+    /** Radyo kapalıyken: çökmeden "yok" demeli, Bluetooth'u kapatıp açmamalı, bekçi ayakta kalmalı. */
+    @Test fun f2_radyoKapaliyken() {
+        ayar.cihazlar = listOf(Cihaz("00:11:22:33:44:55", "Kapalı Radyo"))
+        val s = RadyoBagla(ctx).dene()
+        android.util.Log.i("BaglanCal", "radyo sonucu: $s / ${ayar.radyoTani}")
+        assertEquals(ayar.radyoTani, RadyoBagla.Sonuc.YOK, s)
+        assertFalse(ayar.radyoTani.contains("kapatılıp"))
+        ayar.kendiBaglan = true
+        ActivityScenario.launch(MainActivity::class.java).use {
+            SystemClock.sleep(3000)
+            assertTrue(RadyoBekci.ayakta)
+        }
+        SystemClock.sleep(3000)
+        assertTrue(RadyoBekci.ayakta)
+        assertTrue(Bt.adaptor(ctx)!!.isEnabled)
+        ayar.kendiBaglan = false
+        RadyoBekci.ayarla(ctx)
+        SystemClock.sleep(1500)
+        assertFalse(RadyoBekci.ayakta)
+    }
+
     @Test fun g_yalnizSeciliCihazTetikler() {
         val a = Bt.adaptor(ctx)!!
         ayar.muzikEkle(Muzik("spotify:playlist:ucuncu", "Yol Şarkıları"))
@@ -170,7 +191,7 @@ class AkisTesti {
             SystemClock.sleep(1500)
             assertTrue(CalarServis.calisiyor.get())
             // Gerçek hoparlör yok: telefon hoparlöründen çalmamalı
-            SystemClock.sleep(27000)
+            SystemClock.sleep(47000)
             assertFalse(CalarServis.calisiyor.get())
             assertTrue(ayar.gunluk.first().contains("ses çıkışı açılmadı"))
             CalarServis.baslat(ctx, null)

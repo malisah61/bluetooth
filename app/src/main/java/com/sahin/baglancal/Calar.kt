@@ -85,7 +85,7 @@ class Calar(private val ctx: Context) {
             it.type == AudioDeviceInfo.TYPE_BLE_HEADSET || it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER
     }
 
-    fun hoparlorBekle() = bekle(25_000) { hoparlorVar() }
+    fun hoparlorBekle() = bekle(45_000) { hoparlorVar() }
 
     fun sesAyarla() {
         val y = ayar.ses

@@ -59,7 +59,10 @@ class KonumAlici : BroadcastReceiver() {
 
 /** Telefon açılınca, uygulama güncellenince ve günde iki kez ev takibini tazeler. */
 class YenileAlici : BroadcastReceiver() {
-    override fun onReceive(ctx: Context, i: Intent) = EvTakibi.kur(ctx)
+    override fun onReceive(ctx: Context, i: Intent) {
+        EvTakibi.kur(ctx)
+        RadyoBekci.ayarla(ctx)
+    }
 }
 
 object Bt {
@@ -91,6 +94,7 @@ object EvTakibi {
     fun geldi(ctx: Context) {
         val ayar = Ayar(ctx)
         if (!ayar.evAcik) return
+        RadyoBekci.ayarla(ctx)
         if (Bt.adaptor(ctx)?.isEnabled == true) return ayar.not("Eve gelindi, Bluetooth zaten açıktı")
         ayar.not(if (Bt.degistir(ctx, true)) "Eve gelindi, Bluetooth açıldı" else "Eve gelindi ama Bluetooth açılamadı")
     }

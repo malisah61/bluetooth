@@ -18,6 +18,13 @@ class Ayar(ctx: Context) {
     var calAcik: Boolean
         get() = d.getBoolean("calAcik", true)
         set(v) = d.edit().putBoolean("calAcik", v).apply()
+    /** Radyo açılınca telefon kendisi bağlansın. */
+    var kendiBaglan: Boolean
+        get() = d.getBoolean("kendiBaglan", true)
+        set(v) = d.edit().putBoolean("kendiBaglan", v).apply()
+    var radyoTani: String
+        get() = d.getString("radyoTani", "") ?: ""
+        set(v) = d.edit().putString("radyoTani", v).apply()
     var evAcik: Boolean
         get() = d.getBoolean("evAcik", true)
         set(v) = d.edit().putBoolean("evAcik", v).apply()
